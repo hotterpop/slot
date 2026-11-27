@@ -230,4 +230,38 @@ echo "4 poweroff: sync returned" >> "$TMP/card/Logs/ags-shutdown-trace.log"
 msg_boot
 grep -q '^\[See you soon!\] ' "$TMP/slot.log" || fail "the rotation did not start over"
 
+pick_boot() {
+	rm -f "$TMP/run/bootlogo.picked"
+	logo_boot
+	cp "$TMP/card/Config/bootlogo.bmp" "$TMP/card/Cache/bootlogo.installed" 2>/dev/null || true
+}
+
+setup
+mkdir -p "$TMP/card/Config/bootlogos" "$TMP/card/Cache"
+for n in "cat one" dog moon; do echo "$n" > "$TMP/card/Config/bootlogos/$n.bmp"; done
+echo MOON2 > "$TMP/card/Config/bootlogos/Moon2.BMP"
+echo junk > "$TMP/card/Config/bootlogos/._dog.bmp"
+echo notes > "$TMP/card/Config/bootlogos/README.txt"
+: > "$TMP/picks"
+i=0
+while [ "$i" -lt 24 ]; do
+	pick_boot
+	cat "$TMP/card/Cache/bootlogo.last-pick" >> "$TMP/picks"
+	[ ! -s "$TMP/splash.log" ] || fail "a random pick showed a pill: $(cat "$TMP/splash.log")"
+	i=$((i + 1))
+done
+[ "$(sort -u "$TMP/picks" | wc -l | tr -d ' ')" = 4 ] || fail "not every logo came up: $(sort "$TMP/picks" | uniq -c)"
+! grep -q -e '^\._' -e README "$TMP/picks" || fail "a file that is not a logo was picked"
+[ -z "$(uniq -d "$TMP/picks")" ] || fail "the same logo came up twice in a row"
+last="$(cat "$TMP/card/Cache/bootlogo.last-pick")"
+cmp -s "$TMP/card/Config/bootlogo.bmp" "$TMP/card/Config/bootlogos/$last" || fail "the pick was not copied into place"
+logo_boot
+[ "$(cat "$TMP/card/Cache/bootlogo.last-pick")" = "$last" ] || fail "a relaunch in the same boot picked again"
+
+setup
+mkdir -p "$TMP/card/Config/bootlogos" "$TMP/card/Cache"
+echo mine > "$TMP/card/Config/bootlogo.bmp"
+logo_boot
+grep -q 'INSTALLING BOOT LOGO' "$TMP/splash.log" || fail "an empty bootlogos folder changed the usual install"
+
 echo "launch: all passed"

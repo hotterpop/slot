@@ -96,11 +96,44 @@ echo "|/bin/sh $SYS/coresave.sh %p %s %e %t" > /proc/sys/kernel/core_pattern 2>/
 [ -f "$RUN/slotlink.session" ] && sh "$SYS/slotlink.sh" link down > /dev/null 2>&1
 [ -f "$RUN/slotwifi.on" ] && sh "$SYS/slotlink.sh" wifi stop > /dev/null 2>&1
 
+# Random boot logo: any .bmp files in Config/bootlogos. Once per boot one is
+# picked at random (not the one picked last time, when there is a choice) and
+# copied to Config/bootlogo.bmp, which the block below installs. The bootloader
+# draws the logo before Slot runs, so each pick shows at the next power-on.
+pick_bootlogo() {
+	dir="$SD/Config/bootlogos"
+	last_file="$SD/Cache/bootlogo.last-pick"
+	[ -d "$dir" ] && [ ! -e "$RUN/bootlogo.picked" ] || return 1
+	: > "$RUN/bootlogo.picked"
+	last="$(cat "$last_file" 2>/dev/null)"
+	set --
+	for f in "$dir"/*; do
+		case "${f##*/}" in ._*) continue ;; *.[bB][mM][pP]) ;; *) continue ;; esac
+		[ -f "$f" ] && set -- "$@" "$f"
+	done
+	[ $# -gt 0 ] || return 1
+	if [ $# -gt 1 ]; then
+		for f in "$@"; do
+			shift
+			[ "${f##*/}" = "$last" ] || set -- "$@" "$f"
+		done
+	fi
+	r="$(od -An -N4 -tu4 /dev/urandom 2>/dev/null | tr -d ' ')"
+	case "$r" in '' | *[!0-9]*) r="$(date +%s)$$" ;; esac
+	eval "f=\${$((r % $# + 1))}"
+	printf '%s\n' "${f##*/}" > "$last_file"
+	log "boot logo for next power-on: ${f##*/}"
+	cmp -s "$f" "$SD/Config/bootlogo.bmp" && return 1
+	cp -f "$f" "$SD/Config/bootlogo.bmp.tmp" && mv -f "$SD/Config/bootlogo.bmp.tmp" "$SD/Config/bootlogo.bmp"
+}
+logo_picked=
+pick_bootlogo && logo_picked=1
+
 logo="$SD/Config/bootlogo.bmp"
 [ -f "$logo" ] || logo="$SYS/bootlogo.bmp"
 if [ -f "$logo" ] && ! cmp -s "$logo" "$SD/Cache/bootlogo.installed"; then
 	log "installing boot logo"
-	say "INSTALLING BOOT LOGO"
+	[ -n "$logo_picked" ] || say "INSTALLING BOOT LOGO"
 	"$LOADER" "$SYS/slot" --install-bootlogo >> "$LOGS/slot-session.log" 2>&1
 fi
 
