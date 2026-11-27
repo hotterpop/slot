@@ -107,4 +107,14 @@ fi
 [ -f "$LOGS/slot.log" ] && mv -f "$LOGS/slot.log" "$LOGS/slot.log.1"
 log "exec $SYS/slot"
 
+# The power-off screen says the next of the shutdown_message lines in
+# baseos.conf (BaseOS ignores keys it does not know), or "Powering Down".
+if [ -f "$SYS/shutdown_message.sh" ]; then
+	msg="$(SLOT_ROOT="$SD" sh "$SYS/shutdown_message.sh" 2>> "$LOGS/slot-session.log")"
+	if [ -n "$msg" ]; then
+		log "shutdown message: $msg"
+		export SLOT_SHUTDOWN_MESSAGE="$msg"
+	fi
+fi
+
 exec "$LOADER" "$SYS/slot" > "$LOGS/slot.log" 2>&1

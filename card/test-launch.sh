@@ -198,4 +198,36 @@ launch
 launch
 grep -qx "wifi stop" "$TMP/link.log" 2>/dev/null || fail "WiFi left up by a crashed run was not torn down"
 
+msg_boot() {
+	rm -f "$TMP/slot.log"
+	: > "$TMP/slot.log"
+	cp "$HERE/System/shutdown_message.sh" "$TMP/card/System/shutdown_message.sh"
+	SLOT_ROOT="$TMP/card" AGS_RUN="$TMP/run" AGS_SPLASH="$TMP/splash" AGS_HOLD=0 \
+		AGS_LOADER="$TMP/msgloader" AGS_SYNC="$TMP/sync" sh "$SCRIPT" 2>/dev/null || true
+}
+
+printf '#!/bin/sh\necho "[$SLOT_SHUTDOWN_MESSAGE] $*" >> "%s"\n' "$TMP/slot.log" > "$TMP/msgloader"
+chmod 755 "$TMP/msgloader"
+
+setup
+mkdir -p "$TMP/card/Logs" "$TMP/card/Config"
+msg_boot
+grep -q '^\[\] ' "$TMP/slot.log" || fail "no shutdown_message lines still passed a message: $(cat "$TMP/slot.log")"
+
+printf 'hostname=x\r\nshutdown_message=See you soon!\r\n# shutdown_message=off\nshutdown_message = "Sweet dreams"\n' > "$TMP/card/baseos.conf"
+echo "1 poweroff: sync returned" > "$TMP/card/Logs/ags-shutdown-trace.log"
+msg_boot
+grep -q '^\[See you soon!\] ' "$TMP/slot.log" || fail "the first message was not passed: $(cat "$TMP/slot.log")"
+msg_boot
+grep -q '^\[See you soon!\] ' "$TMP/slot.log" || fail "a relaunch moved the rotation on"
+echo "2 restart: sync returned" >> "$TMP/card/Logs/ags-shutdown-trace.log"
+msg_boot
+grep -q '^\[See you soon!\] ' "$TMP/slot.log" || fail "a restart moved the rotation on"
+echo "3 poweroff: sync returned" >> "$TMP/card/Logs/ags-shutdown-trace.log"
+msg_boot
+grep -q '^\[Sweet dreams\] ' "$TMP/slot.log" || fail "a power-off did not move the rotation on: $(cat "$TMP/slot.log")"
+echo "4 poweroff: sync returned" >> "$TMP/card/Logs/ags-shutdown-trace.log"
+msg_boot
+grep -q '^\[See you soon!\] ' "$TMP/slot.log" || fail "the rotation did not start over"
+
 echo "launch: all passed"

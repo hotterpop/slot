@@ -1686,8 +1686,53 @@ struct UiFaces {
     update_legends: [UndoFace; 3],
 }
 
+/// What the power-off screen says: launch_frontend.sh passes the next of the
+/// card's shutdown_message lines from baseos.conf in SLOT_SHUTDOWN_MESSAGE.
+fn power_off_message() -> String {
+    power_off_text(std::env::var("SLOT_SHUTDOWN_MESSAGE").ok())
+}
+
+fn power_off_text(asked: Option<String>) -> String {
+    const MAX: usize = 127;
+    let Some(msg) = asked
+        .map(|m| m.trim().to_string())
+        .filter(|m| !m.is_empty())
+    else {
+        return "Powering Down".to_string();
+    };
+    let mut end = msg.len().min(MAX);
+    while !msg.is_char_boundary(end) {
+        end -= 1;
+    }
+    msg[..end].to_string()
+}
+
+#[cfg(test)]
+mod power_off_tests {
+    use super::power_off_text;
+
+    #[test]
+    fn no_message_says_powering_down() {
+        assert_eq!(power_off_text(None), "Powering Down");
+        assert_eq!(power_off_text(Some("   ".into())), "Powering Down");
+    }
+
+    #[test]
+    fn a_message_is_trimmed_and_cut_on_a_char_boundary() {
+        assert_eq!(
+            power_off_text(Some("  See you soon! ".into())),
+            "See you soon!"
+        );
+        let long = "é".repeat(100);
+        let cut = power_off_text(Some(long));
+        assert!(cut.len() <= 127 && cut.chars().all(|c| c == 'é'), "{cut}");
+        assert_eq!(cut.len(), 126);
+    }
+}
+
 impl UiFaces {
     fn build() -> Self {
+        let power_off = power_off_message();
         UiFaces {
             link_badges: LinkBadge::FACES
                 .iter()
@@ -1704,7 +1749,7 @@ impl UiFaces {
                 .map(|c| {
                     menu_face(match c {
                         PowerChoice::Restart => "Restarting",
-                        PowerChoice::PowerOff => "Powering Down",
+                        PowerChoice::PowerOff => &power_off,
                         PowerChoice::Repair => "Repairing SD Card",
                     })
                 })
