@@ -214,21 +214,21 @@ mkdir -p "$TMP/card/Logs" "$TMP/card/Config"
 msg_boot
 grep -q '^\[\] ' "$TMP/slot.log" || fail "no shutdown_message lines still passed a message: $(cat "$TMP/slot.log")"
 
-printf 'hostname=x\r\nshutdown_message=See you soon!\r\n# shutdown_message=off\nshutdown_message = "Sweet dreams"\n' > "$TMP/card/baseos.conf"
+printf 'hostname=x\r\nshutdown_message=shutdown message 1\r\n# shutdown_message=off\nshutdown_message = "shutdown message 2"\n' > "$TMP/card/baseos.conf"
 echo "1 poweroff: sync returned" > "$TMP/card/Logs/ags-shutdown-trace.log"
 msg_boot
-grep -q '^\[See you soon!\] ' "$TMP/slot.log" || fail "the first message was not passed: $(cat "$TMP/slot.log")"
+grep -q '^\[shutdown message 1\] ' "$TMP/slot.log" || fail "the first message was not passed: $(cat "$TMP/slot.log")"
 msg_boot
-grep -q '^\[See you soon!\] ' "$TMP/slot.log" || fail "a relaunch moved the rotation on"
+grep -q '^\[shutdown message 1\] ' "$TMP/slot.log" || fail "a relaunch moved the rotation on"
 echo "2 restart: sync returned" >> "$TMP/card/Logs/ags-shutdown-trace.log"
 msg_boot
-grep -q '^\[See you soon!\] ' "$TMP/slot.log" || fail "a restart moved the rotation on"
+grep -q '^\[shutdown message 1\] ' "$TMP/slot.log" || fail "a restart moved the rotation on"
 echo "3 poweroff: sync returned" >> "$TMP/card/Logs/ags-shutdown-trace.log"
 msg_boot
-grep -q '^\[Sweet dreams\] ' "$TMP/slot.log" || fail "a power-off did not move the rotation on: $(cat "$TMP/slot.log")"
+grep -q '^\[shutdown message 2\] ' "$TMP/slot.log" || fail "a power-off did not move the rotation on: $(cat "$TMP/slot.log")"
 echo "4 poweroff: sync returned" >> "$TMP/card/Logs/ags-shutdown-trace.log"
 msg_boot
-grep -q '^\[See you soon!\] ' "$TMP/slot.log" || fail "the rotation did not start over"
+grep -q '^\[shutdown message 1\] ' "$TMP/slot.log" || fail "the rotation did not start over"
 
 pick_boot() {
 	rm -f "$TMP/run/bootlogo.picked"

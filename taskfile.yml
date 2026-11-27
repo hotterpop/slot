@@ -588,6 +588,7 @@ tasks:
       - cp -R card/System/* {{.OUT}}/System/
       - cp -R web/dist {{.OUT}}/System/web
       - for d in Bezels Labels Wallpapers; do cp card/$d/README.txt {{.OUT}}/$d/; done
+      - mkdir -p {{.OUT}}/Config/bootlogos && cp card/Config/bootlogos/* {{.OUT}}/Config/bootlogos/
       - file vendor/mgba_libretro.so | grep -q aarch64
       - file vendor/gpsp_libretro.so | grep -q aarch64
       - file vendor/gambatte_libretro.so | grep -q aarch64
@@ -636,6 +637,7 @@ tasks:
       - cp -R card/System/* {{.OUT}}/System/
       - cp -R web/dist {{.OUT}}/System/web
       - for d in Bezels Labels Wallpapers; do cp card/$d/README.txt {{.OUT}}/$d/; done
+      - mkdir -p {{.OUT}}/Config/bootlogos && cp card/Config/bootlogos/* {{.OUT}}/Config/bootlogos/
       - file vendor/mgba_libretro.so | grep -q aarch64
       - file vendor/gpsp_libretro.so | grep -q aarch64
       - file vendor/gambatte_libretro.so | grep -q aarch64

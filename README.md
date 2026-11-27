@@ -12,7 +12,7 @@ This is [hotterpop](https://github.com/hotterpop)'s fork of [slot](https://githu
 
 - **Pokémon across games.** On gpSP, any Gen 3 Pokémon game links with any other: Ruby, Sapphire, Emerald, FireRed, LeafGreen, and ROM hacks that keep one of their game codes. ROM and BIOS checksums aren't compared for these links. Ruby and Sapphire have no Wireless Adapter, so they link on the cable. Kid Mode invites work across games too.
 - **Shutdown messages.** Add `shutdown_message=` lines to `baseos.conf` and the power-off screen shows them in turn, one per shutdown, instead of "Powering Down".
-- **Random boot logos.** Put boot logo `.bmp` files in `Config/bootlogos` and one is picked at random at each boot.
+- **Random boot logos.** Put boot logo `.bmp` files in `Config/bootlogos` and one is picked at random at each boot. Two placeholders show where yours go; delete them once you've added your own.
 - **Updates follow this fork.** Check for Updates installs this fork's releases, so an update never swaps it back to upstream slot. BaseOS updates still come from upstream.
 
 Fork versions add a fourth number to the slot version they build on: 1.16.0.1 is this fork on top of 1.16.0.

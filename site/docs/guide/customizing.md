@@ -157,16 +157,15 @@ Delete `Config/bootlogo.bmp` to go back to the slot logo.
 
 Put any number of boot logos in `Config/bootlogos`. At each boot slot picks one at random and installs it, never the same one twice in a row. The bootloader shows the logo before slot runs, so each pick shows at the next power-on.
 
-Each file must follow the rules above. Anything that isn't a `.bmp` is ignored. The pick is copied to `Config/bootlogo.bmp`, so keep a copy of your current logo in the folder if you want it in the mix. Delete the folder to go back to a single logo.
+Each file must follow the rules above. Anything that isn't a `.bmp` is ignored. The folder comes with two placeholders, `placeholder-1.bmp` and `placeholder-2.bmp`, that only show where yours go: delete them once you've added your own. The pick is copied to `Config/bootlogo.bmp`, so keep a copy of your current logo in the folder if you want it in the mix. Delete the folder to go back to a single logo.
 
 ## Shutdown message
 
 Add `shutdown_message=` lines to `baseos.conf` at the root of the card, one per message:
 
 ```
-shutdown_message=Powering Down
-shutdown_message=See you soon!
-shutdown_message=Sweet dreams
+shutdown_message=shutdown message 1
+shutdown_message=shutdown message 2
 ```
 
 The power-off screen shows them in turn, one per shutdown, starting over after the last. Restarts, crashes and a flat battery don't use up a message. Short messages fit best, and anything over 127 bytes is cut off. Letters, numbers, punctuation and accented letters work; emoji don't.

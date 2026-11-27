@@ -1720,8 +1720,8 @@ mod power_off_tests {
     #[test]
     fn a_message_is_trimmed_and_cut_on_a_char_boundary() {
         assert_eq!(
-            power_off_text(Some("  See you soon! ".into())),
-            "See you soon!"
+            power_off_text(Some("  shutdown message 1 ".into())),
+            "shutdown message 1"
         );
         let long = "é".repeat(100);
         let cut = power_off_text(Some(long));
