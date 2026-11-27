@@ -166,7 +166,7 @@ fn parse_release_reads_the_version_url_and_digest() {
     assert_eq!(r.version, "1.11.0");
     assert_eq!(
         r.url,
-        "https://github.com/slot-cfw/slot/releases/download/v1.11.0/slot-v1.11.0-h700.zip"
+        "https://github.com/hotterpop/slot/releases/download/v1.11.0/slot-v1.11.0-h700.zip"
     );
     assert_eq!(r.size, 6919551);
     assert_eq!(&r.sha256[..2], &[0xe7, 0x8b]);
@@ -717,7 +717,7 @@ fn parse_release_gives_the_ds_plus_its_own_zip() {
     assert_eq!(r.version, "1.11.0");
     assert_eq!(
         r.url,
-        "https://github.com/slot-cfw/slot/releases/download/v1.11.0/slot-v1.11.0-rgdsplus.zip"
+        "https://github.com/hotterpop/slot/releases/download/v1.11.0/slot-v1.11.0-rgdsplus.zip"
     );
     assert_eq!(r.size, 8000000);
     assert_eq!(&r.sha256[..2], &[0xaa, 0x8b]);
@@ -774,5 +774,71 @@ fn a_check_on_the_ds_plus_offers_the_ds_plus_zip() {
         offers[0].url.ends_with("slot-v1.11.0-rgdsplus.zip"),
         "{}",
         offers[0].url
+    );
+}
+
+#[test]
+fn slot_comes_from_this_fork_and_baseos_from_upstream() {
+    use slot::update::{BASEOS_LATEST, LATEST};
+    assert!(LATEST.contains("hotterpop/slot"), "{LATEST}");
+    let slot_json = release_json("v1.16.0.1", "slot-v1.16.0.1-h700.zip", DIGEST);
+    let baseos = baseos_json("1.4.0", "baseos-rgsp-1.4.0.bosupd", DIGEST);
+    let mut asked = Vec::new();
+    let mut fetch = |url: &str| {
+        asked.push(url.to_string());
+        match url {
+            u if u == LATEST => Ok(slot_json.clone().into_bytes()),
+            u if u == BASEOS_LATEST => Ok(baseos.clone().into_bytes()),
+            _ => Err(slot::update::UpdateFail::Download),
+        }
+    };
+    let offers = check_with(
+        u64::MAX / 2,
+        &mut fetch,
+        Running {
+            slot: "1.16.0",
+            baseos: Some(("rgsp", "1.3.0")),
+        },
+    );
+    assert_eq!(asked, [LATEST, BASEOS_LATEST]);
+    match offers {
+        UpdateEvent::Available(v) => {
+            assert_eq!(v.iter().map(|r| r.kind).collect::<Vec<_>>(), [Kind::Slot, Kind::BaseOs]);
+            assert_eq!(
+                v[0].url,
+                "https://github.com/hotterpop/slot/releases/download/v1.16.0.1/slot-v1.16.0.1-h700.zip"
+            );
+            assert!(v[1].url.contains("pvaibhav/BaseOS"));
+        }
+        other => panic!("got {other:?}"),
+    }
+}
+
+#[test]
+fn a_fork_version_is_newer_than_its_upstream_and_older_than_the_next() {
+    assert!(newer("1.16.0.1", "1.16.0"));
+    assert!(newer("1.16.0.2", "1.16.0.1"));
+    assert!(!newer("1.16.0.1", "1.17.0"));
+    assert!(newer("1.17.0", "1.16.0.1"));
+}
+
+#[test]
+fn an_unreachable_baseos_list_still_offers_slot() {
+    use slot::update::LATEST;
+    let slot_json = release_json("v1.16.0.1", "slot-v1.16.0.1-h700.zip", DIGEST);
+    let mut fetch = |url: &str| match url {
+        u if u == LATEST => Ok(slot_json.clone().into_bytes()),
+        _ => Err(slot::update::UpdateFail::Download),
+    };
+    assert_eq!(
+        kinds(check_with(
+            u64::MAX / 2,
+            &mut fetch,
+            Running {
+                slot: "1.16.0",
+                baseos: Some(("rgsp", "1.3.0")),
+            },
+        )),
+        [Kind::Slot]
     );
 }

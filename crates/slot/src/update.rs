@@ -303,8 +303,12 @@ impl<R: Read> Read for Stoppable<R> {
 }
 
 pub const WIFI_CONF: &str = "Config/wifi.conf";
-pub const LATEST: &str = "https://slot-cfw.fyi/versions.json";
-const RELEASES: &str = "https://github.com/slot-cfw/slot/releases/download";
+/// This fork's releases: versions.json in the repo names the newest one.
+pub const LATEST: &str = "https://raw.githubusercontent.com/hotterpop/slot/main/versions.json";
+const RELEASES: &str = "https://github.com/hotterpop/slot/releases/download";
+/// BaseOS updates still come from upstream slot's list, so they keep arriving
+/// whether or not this fork publishes anything.
+pub const BASEOS_LATEST: &str = "https://slot-cfw.fyi/versions.json";
 const BASEOS_RELEASES: &str = "https://github.com/pvaibhav/BaseOS/releases/download";
 
 #[derive(Debug, Clone, Copy)]
@@ -371,9 +375,12 @@ pub fn check_with(
         },
         Err(e) => return UpdateEvent::Failed(e),
     };
-    let baseos = running
-        .baseos
-        .and_then(|(target, version)| parse_baseos(&body, target, version));
+    let baseos = running.baseos.and_then(|(target, version)| {
+        let body = fetch(BASEOS_LATEST)
+            .ok()
+            .and_then(|b| String::from_utf8(b).ok())?;
+        parse_baseos(&body, target, version)
+    });
     let offers: Vec<Release> = std::iter::once(slot)
         .chain(baseos)
         .filter(|r| newer(&r.version, &r.running))
