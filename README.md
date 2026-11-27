@@ -1,25 +1,33 @@
-<div align="center">
+Hi! This is a small fork of the incredible work already done on Slot. I wanted some features for my kids to use in their upcoming Christmas presents. Words written by me, a human person, code written by claude, same as Slot.
 
-<img align="top" src=".github/resources/hero.webp" width="100%" alt="slot. A bespoke, Game Boy-centric frontend for the Anbernic RG SP."><br><a href="https://github.com/slot-cfw/slot/releases/latest"><img align="top" src="https://badges.slot-cfw.fyi/release.svg" width="20.7142%" alt="Download"></a><a href="https://slot-cfw.fyi"><img align="top" src=".github/resources/badges/guide.svg" width="19.5238%" alt="Guide"></a><a href="https://discord.gg/NYRWsSuPUu"><img align="top" src=".github/resources/badges/discord.svg" width="19.5238%" alt="Discord"></a><a href="https://github.com/slot-cfw/slot/stargazers"><img align="top" src="https://badges.slot-cfw.fyi/stars.svg" width="19.5238%" alt="Stars"></a><a href="https://github.com/slot-cfw/slot/releases"><img align="top" src="https://badges.slot-cfw.fyi/downloads.svg" width="20.7142%" alt="Downloads"></a>
+If you don't need these features, use OG Slot or another fork:
+-Custom shutdown message(s)
+-Multiple startup images, which are randomly selected from
+-Pokemon game trade connection
 
-</div>
+### Pokemans
+gpSP only allows games with identical checksums and a bunch of other stuff to link. This is obviously an issue for Pokemon games, where you usually want to trade between them. In my case, one of my kids gets Recharged Yellow by Jaizu, one gets Leaf Green, and one gets Fire Red.
 
----
+Claude was able to figure this out and rebuild the trade system while adding a grouping feature for the games in this generation: Ruby, Sapphire, Emerald, FireRed, LeafGreen and ROM hacks based on them. Note that romhacks may not work, but anything close to vanilla in this area should. I've tested with fire red to green and fire red to yellow, and both worked no problem. Note that before linking you'll need to hit 'start' when the game is selected and switch over to gbSP, the other emulation option.
 
-# This fork
+I haven't explored linking with gameboy color games or anything like that, and I'm guessing it does not work.
 
-This is [hotterpop](https://github.com/hotterpop)'s fork of [slot](https://github.com/slot-cfw/slot). It is slot 1.16.0 with these changes:
+Connections also work in kid mode.
 
-- **Pokémon across games.** On gpSP, any Gen 3 Pokémon game links with any other: Ruby, Sapphire, Emerald, FireRed, LeafGreen, and ROM hacks that keep one of their game codes. ROM and BIOS checksums aren't compared for these links. Ruby and Sapphire have no Wireless Adapter, so they link on the cable. Kid Mode invites work across games too.
-- **Shutdown messages.** Add `shutdown_message=` lines to `baseos.conf` and the power-off screen shows them in turn, one per shutdown, instead of "Powering Down".
-- **Random boot logos.** Put boot logo `.bmp` files in `Config/bootlogos` and one is picked at random at each boot. Two placeholders show where yours go; delete them once you've added your own.
-- **Updates follow this fork.** Check for Updates installs this fork's releases, so an update never swaps it back to upstream slot. BaseOS updates still come from upstream.
+### Boot Images
+Put your images in Config/bootlogos. They need to be a 24bit bitmap that matches the aspect ratio, 720x420. An image will be selected at random on shutdown and displayed at the next boot.
 
-Fork versions add a fourth number to the slot version they build on: 1.16.0.1 is this fork on top of 1.16.0.
+I used this to add 50 pictures of our cats. It's fun.
 
-**Install:** download `slot-v1.16.0.1-h700.zip` from [Releases](https://github.com/hotterpop/slot/releases/latest) and copy its contents onto your card, the same way as upstream slot. For linking across games, both devices need this fork.
+### Shutdown Messages
+Add shutdown_message=your message here to baseos.conf. If there aren't any it will default to "Powering Down". The longest message that fits on the screen is "The mitochondria is the powerhouse of the cell". Unlike the boot images, which are random, these display in a loop, so you could leave a series of connected messages if you wanted.
 
-Everything below is upstream slot's README.
+I used this to add a series of inside jokes, reminders to hug mom and dad, etc into the shutdown sequence.
+
+### Updates
+Installing this fork means you'll get pull updates from this fork, which likely won't happen. It looks like Slot is pretty close to being final, so it might not matter to you, but I doubt I'll be pulling any new builds into this one down the road. I've completed the job I wanted to do for my kids' Christmas presents, and I'm really happy with how it turned out.
+
+Everything below is from slot's original README.
 
 ---
 
