@@ -4,9 +4,15 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 
 use slot_store::Platform;
 
+use crate::link_kind::{gen3_pokemon, gen3_takes, LinkKind};
+
 struct Ask {
     platform: Platform,
     crc: u32,
+    /// Set for a host running Gen 3 Pokémon on gpSP: if the card lacks that
+    /// exact ROM, any of its Gen 3 Pokémon games that can follow on this link
+    /// will do, the stems listed first (most recently played) preferred.
+    pokemon: Option<(LinkKind, Vec<String>)>,
 }
 
 fn carts_for(root: &Path, platform: Platform) -> Vec<(String, PathBuf)> {
@@ -22,6 +28,22 @@ fn carts_for(root: &Path, platform: Platform) -> Vec<(String, PathBuf)> {
         .flatten()
         .map(|c| (c.stem, c.rom))
         .collect()
+}
+
+fn any_pokemon(carts: &[(String, PathBuf)], kind: LinkKind, prefer: &[String]) -> Option<String> {
+    let able: Vec<&String> = carts
+        .iter()
+        .filter(|(_, rom)| {
+            slot_store::header_title_code(rom)
+                .is_some_and(|(_, code)| gen3_pokemon(&code) && gen3_takes(&code, kind))
+        })
+        .map(|(stem, _)| stem)
+        .collect();
+    prefer
+        .iter()
+        .find(|p| able.contains(p))
+        .or_else(|| able.first().copied())
+        .cloned()
 }
 
 fn fingerprint(carts: &[(String, PathBuf)]) -> u64 {
@@ -89,6 +111,16 @@ impl GameFinder {
                             )
                         }
                     };
+                    let (found, how) = match (found, &ask.pokemon) {
+                        (None, Some((kind, prefer))) => {
+                            let carts = carts_for(&root, ask.platform);
+                            match any_pokemon(&carts, *kind, prefer) {
+                                Some(stem) => (Some(stem), format!("{how}, another Pokémon game")),
+                                None => (None, how),
+                            }
+                        }
+                        (found, _) => (found, how),
+                    };
                     let at = crate::boot_time::ms();
                     eprintln!(
                         "slot: invite: finder answered {:08x} {} {how} at {at:.0} ms, took {:.0} ms",
@@ -106,7 +138,25 @@ impl GameFinder {
     }
 
     pub fn ask(&mut self, platform: Platform, crc: u32) {
-        let _ = self.asks.send(Ask { platform, crc });
+        let _ = self.asks.send(Ask {
+            platform,
+            crc,
+            pokemon: None,
+        });
+    }
+
+    pub fn ask_pokemon(
+        &mut self,
+        platform: Platform,
+        crc: u32,
+        kind: LinkKind,
+        prefer: Vec<String>,
+    ) {
+        let _ = self.asks.send(Ask {
+            platform,
+            crc,
+            pokemon: Some((kind, prefer)),
+        });
     }
 
     pub fn answer(&mut self) -> Option<(u32, Option<String>)> {
@@ -208,5 +258,94 @@ mod tests {
         put(dir.path(), Platform::Gba.dir_name(), "b", b"second rom");
         finder.ask(Platform::Gba, crc);
         assert_eq!(wait(&mut finder), (crc, Some("b".to_string())));
+    }
+
+    fn pokemon_rom(code: &str) -> Vec<u8> {
+        let mut rom = vec![0u8; 0x100];
+        rom[0xa0..0xa7].copy_from_slice(b"POKEMON");
+        rom[0xac..0xb0].copy_from_slice(code.as_bytes());
+        rom
+    }
+
+    #[test]
+    fn a_pokemon_host_finds_another_pokemon_game_when_its_own_is_missing() {
+        let dir = tempfile::tempdir().unwrap();
+        put(
+            dir.path(),
+            Platform::Gba.dir_name(),
+            "a pinball",
+            b"POKEPIN R/S",
+        );
+        put(
+            dir.path(),
+            Platform::Gba.dir_name(),
+            "ruby",
+            &pokemon_rom("AXVE"),
+        );
+        put(
+            dir.path(),
+            Platform::Gba.dir_name(),
+            "yellow",
+            &pokemon_rom("BPRE"),
+        );
+        let host = tempfile::tempdir().unwrap();
+        let fire = put(host.path(), "x", "fire", b"some other rom");
+        let crc = crate::art::rom::rom_crc(&fire).unwrap();
+        let mut finder = GameFinder::spawn(dir.path().to_path_buf());
+
+        finder.ask_pokemon(Platform::Gba, crc, LinkKind::Cable, vec![]);
+        assert_eq!(wait(&mut finder), (crc, Some("ruby".to_string())));
+
+        finder.ask_pokemon(Platform::Gba, crc, LinkKind::Cable, vec!["yellow".into()]);
+        assert_eq!(wait(&mut finder), (crc, Some("yellow".to_string())));
+
+        finder.ask_pokemon(Platform::Gba, crc, LinkKind::Wireless, vec!["ruby".into()]);
+        assert_eq!(
+            wait(&mut finder),
+            (crc, Some("yellow".to_string())),
+            "Ruby has no wireless"
+        );
+
+        finder.ask(Platform::Gba, crc);
+        assert_eq!(
+            wait(&mut finder),
+            (crc, None),
+            "a plain ask still wants the same ROM"
+        );
+    }
+
+    #[test]
+    fn a_pokemon_host_still_prefers_the_same_rom() {
+        let dir = tempfile::tempdir().unwrap();
+        put(
+            dir.path(),
+            Platform::Gba.dir_name(),
+            "ruby",
+            &pokemon_rom("AXVE"),
+        );
+        let same = put(
+            dir.path(),
+            Platform::Gba.dir_name(),
+            "zz fire",
+            &pokemon_rom("BPRE"),
+        );
+        let crc = crate::art::rom::rom_crc(&same).unwrap();
+        let mut finder = GameFinder::spawn(dir.path().to_path_buf());
+        finder.ask_pokemon(Platform::Gba, crc, LinkKind::Cable, vec!["ruby".into()]);
+        assert_eq!(wait(&mut finder), (crc, Some("zz fire".to_string())));
+    }
+
+    #[test]
+    fn no_pokemon_game_answers_none() {
+        let dir = tempfile::tempdir().unwrap();
+        put(
+            dir.path(),
+            Platform::Gba.dir_name(),
+            "pinball",
+            b"POKEPIN R/S",
+        );
+        let mut finder = GameFinder::spawn(dir.path().to_path_buf());
+        finder.ask_pokemon(Platform::Gba, 1, LinkKind::Cable, vec![]);
+        assert_eq!(wait(&mut finder), (1, None));
     }
 }

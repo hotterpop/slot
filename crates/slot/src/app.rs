@@ -30,9 +30,11 @@ use crate::core_picker::{Chip, CorePicker, Outcome, Press};
 use crate::fetch_art::{
     stage_at, FetchArt, FetchTex, Landed as ArtLanded, Run as ArtRun, Scene as ArtScene, Stage,
 };
-use crate::invite::{best_host, worth_a_look, Advert, Spot};
+use crate::invite::{best_host, pokemon_host, worth_a_look, Advert, Spot};
 use crate::invite_card::{InviteCard, InviteFaces};
-use crate::link_kind::{link_carried, link_dual, link_kind, serial_option, LinkKind};
+use crate::link_kind::{
+    gen3_pokemon, gen3_takes, link_carried, link_dual, link_kind, serial_option, LinkKind,
+};
 use crate::link_radio::{radio_jobs, HostAp, LinkRole, RadioJob, RadioJobs, RadioRole};
 use crate::link_screen::LinkSprites;
 use crate::link_start::{link_port, LinkFail, LinkProgress, LinkStarter, LinkStep};
@@ -5489,6 +5491,14 @@ impl App {
         });
     }
 
+    /// `Some(can use the Wireless Adapter)` when the seated game is Gen 3
+    /// Pokémon, which links with any other Gen 3 Pokémon game under gpSP.
+    fn seated_gen3(&self) -> Option<bool> {
+        let cart = self.seated_cart()?;
+        (cart.platform.hardware() == Platform::Gba && gen3_pokemon(&cart.code))
+            .then(|| gen3_takes(&cart.code, LinkKind::Wireless))
+    }
+
     fn game_known(&self) -> Option<&GameKnown> {
         let cart = self.seated_cart()?;
         self.facts
@@ -5540,6 +5550,7 @@ impl App {
         let spot = Spot::Playing {
             platform: cart.platform.hardware(),
             crc: *crc,
+            gen3: self.seated_gen3(),
         };
         let ignored = std::collections::HashSet::new();
         best_host(
@@ -5821,6 +5832,7 @@ impl App {
         let spot = Spot::Playing {
             platform,
             crc: *crc,
+            gen3: self.seated_gen3(),
         };
         let found = best_host(
             &self.heard,
@@ -5877,7 +5889,18 @@ impl App {
         let finder = self
             .finder
             .get_or_insert_with(|| crate::invite_find::GameFinder::spawn(root));
-        finder.ask(advert.platform, advert.game_crc);
+        if pokemon_host(&advert) {
+            let prefer = self
+                .state
+                .recents
+                .iter()
+                .filter(|r| r.platform.hardware() == Platform::Gba)
+                .map(|r| r.stem.clone())
+                .collect();
+            finder.ask_pokemon(advert.platform, advert.game_crc, advert.kind, prefer);
+        } else {
+            finder.ask(advert.platform, advert.game_crc);
+        }
         eprintln!(
             "slot: invite: finder asked for {:08x} at {:.0} ms",
             advert.game_crc,
@@ -15289,7 +15312,8 @@ impl App {
                     crate::boot_time::ms()
                 );
                 self.learn_game();
-                self.session = Some(crate::invite::new_session());
+                let pokemon = self.core == Core::Gpsp && self.seated_gen3().is_some();
+                self.session = Some(crate::invite::new_session_for(pokemon));
                 self.hosted = Some(ap);
                 self.advertise();
                 if self.hosted.is_some() {

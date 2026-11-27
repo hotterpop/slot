@@ -1788,3 +1788,193 @@ fn the_early_join_waits_for_home_wifi_to_let_go() {
         "the early join started before home Wi-Fi stopped"
     );
 }
+
+// Gen 3 Pokémon games link with each other under gpSP whatever their ROM and
+// BIOS checksums: Ruby, Sapphire, Emerald, FireRed, LeafGreen and hacks of them.
+
+fn pokemon_host(kind: slot::link_kind::LinkKind, rssi: i8) -> slot::ble::Heard {
+    slot::ble::Heard {
+        advert: slot::invite::Advert {
+            session: slot::invite::new_session_for(true),
+            game_crc: 0x1234_5678,
+            core: Core::Gpsp,
+            bios_crc: 0xBAD0_B105,
+            kind,
+            freq_mhz: AP.freq_mhz,
+            bssid: AP.bssid,
+            platform: Platform::Gba,
+        },
+        nickname: Some("Dad".to_string()),
+        rssi,
+        at: slot::ble::clock(),
+    }
+}
+
+fn playing_ruby() -> (App, TempDir, FakeBleRemote, Roles) {
+    let (app, d, ble, roles) = playing_on(Core::Gpsp);
+    drop(app);
+    common::write_retail_header(&d, "Emerald", "POKEMON RUBY", "AXVE");
+    let mut app = common::boot(d.path());
+    app.apply(Action::Insert);
+    app.set_core(Core::Gpsp);
+    app.on_core_ready();
+    for _ in 0..120 {
+        app.update(1.0 / 60.0);
+    }
+    assert!(matches!(app.phase(), Phase::Playing { .. }), "never seated");
+    let (fresh, remote) = FakeBle::new();
+    app.set_ble(Box::new(fresh));
+    let seen = roles.clone();
+    app.set_link_spawn(Box::new(move |role, _port, held| {
+        seen.lock().unwrap().push(role);
+        LinkStarter::spawn_held_with(
+            Box::new(|role, _| {
+                Ok(match role {
+                    RadioRole::Host => Some(AP),
+                    RadioRole::Join(_) => None,
+                })
+            }),
+            Box::new(|| {}),
+            role,
+            0,
+            Box::new(|_, cancel| until_cancelled(cancel)),
+            held,
+        )
+    }));
+    drop(ble);
+    (app, d, remote, roles)
+}
+
+#[test]
+fn hosting_pokemon_on_gpsp_marks_the_session() {
+    let (mut app, _d, ble, _roles) = playing_on(Core::Gpsp);
+    host(&mut app, &ble);
+    let Some(BleWant::Advertise { advert, .. }) = last_want(&ble) else {
+        unreachable!();
+    };
+    let advert = decode(&advert).expect("the advert does not decode");
+    assert!(
+        slot::invite::pokemon_session(advert.session),
+        "{:04x}",
+        advert.session
+    );
+    cancel(&mut app);
+}
+
+#[test]
+fn ruby_joins_another_pokemon_game_on_the_cable() {
+    let (mut app, _d, ble, roles) = playing_ruby();
+    join(&mut app);
+    ble.hear(pokemon_host(slot::link_kind::LinkKind::Cable, -60));
+    assert!(
+        pump(&mut app, |_| !roles.lock().unwrap().is_empty()),
+        "the other Pokémon game was never joined"
+    );
+    assert_eq!(*roles.lock().unwrap(), vec![RadioRole::Join(AP)]);
+    cancel(&mut app);
+}
+
+#[test]
+fn ruby_waits_out_a_wireless_pokemon_host() {
+    let (mut app, _d, ble, roles) = playing_ruby();
+    join(&mut app);
+    ble.hear(pokemon_host(slot::link_kind::LinkKind::Wireless, -60));
+    idle(&mut app, 300);
+    assert!(waiting(&app), "{:?}", app.game_menu());
+    assert!(
+        roles.lock().unwrap().is_empty(),
+        "Ruby joined a wireless host"
+    );
+    cancel(&mut app);
+}
+
+#[test]
+fn emerald_joins_a_wireless_pokemon_host_of_another_game() {
+    let (mut app, _d, ble, roles) = playing_on(Core::Gpsp);
+    join(&mut app);
+    ble.hear(pokemon_host(slot::link_kind::LinkKind::Wireless, -60));
+    assert!(
+        pump(&mut app, |a| a.join_target() == Some(AP)),
+        "Emerald never took the wireless host"
+    );
+    assert_eq!(
+        app.take_link_reload(),
+        Some(("Emerald".to_string(), "rfu")),
+        "Emerald should reload with the Wireless Adapter to follow"
+    );
+    app.link_reload_done();
+    assert!(
+        pump(&mut app, |_| !roles.lock().unwrap().is_empty()),
+        "Emerald never joined after the reload"
+    );
+    assert_eq!(*roles.lock().unwrap(), vec![RadioRole::Join(AP)]);
+    cancel(&mut app);
+}
+
+#[test]
+fn an_unmarked_host_of_another_game_is_still_ignored() {
+    let (mut app, _d, ble, roles) = playing_on(Core::Gpsp);
+    join(&mut app);
+    let mut plain = pokemon_host(slot::link_kind::LinkKind::Cable, -60);
+    plain.advert.session = slot::invite::new_session_for(false);
+    ble.hear(plain);
+    idle(&mut app, 300);
+    assert!(
+        roles.lock().unwrap().is_empty(),
+        "a different game was joined"
+    );
+    cancel(&mut app);
+}
+
+fn kid_with_ruby_on_shelf() -> (App, TempDir, FakeBleRemote) {
+    let d = kid_card(true, None);
+    common::write_retail_header(&d, "Emerald", "POKEMON RUBY", "AXVE");
+    let mut app = App::boot(d.path());
+    let (ble, remote) = FakeBle::new();
+    app.set_ble(Box::new(ble));
+    idle(&mut app, 50);
+    assert!(matches!(app.phase(), Phase::Shelf), "{:?}", app.phase());
+    (app, d, remote)
+}
+
+#[test]
+fn a_kid_shelf_offers_its_own_pokemon_game_to_another_pokemon_host() {
+    let (mut app, _d, ble) = kid_with_ruby_on_shelf();
+    ble.hear(pokemon_host(slot::link_kind::LinkKind::Cable, -60));
+    assert!(card_up(&mut app), "the card never opened");
+    assert_eq!(app.invite_card().expect("a card").stem, "Emerald");
+}
+
+#[test]
+fn a_kid_shelf_with_only_ruby_ignores_a_wireless_pokemon_host() {
+    let (mut app, _d, ble) = kid_with_ruby_on_shelf();
+    for _ in 0..30 {
+        ble.hear(pokemon_host(slot::link_kind::LinkKind::Wireless, -60));
+        app.update(1.0 / 60.0);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    idle(&mut app, 200);
+    assert!(
+        app.invite_card().is_none(),
+        "Ruby was offered a wireless link"
+    );
+}
+
+#[test]
+fn a_kid_playing_ruby_is_invited_by_another_pokemon_host() {
+    let d = kid_card(true, Some("Emerald"));
+    common::write_retail_header(&d, "Emerald", "POKEMON RUBY", "AXVE");
+    let mut app = App::boot(d.path());
+    app.set_snapshot(common::StubSnapshot::boxed());
+    app.on_core_ready();
+    assert!(
+        pump(&mut app, |a| matches!(a.phase(), Phase::Playing { .. })),
+        "never seated: {:?}",
+        app.phase()
+    );
+    let (ble, remote) = FakeBle::new();
+    app.set_ble(Box::new(ble));
+    idle(&mut app, 50);
+    remote.hear(pokemon_host(slot::link_kind::LinkKind::Cable, -60));
+    assert!(card_up(&mut app), "the in-game invite never showed");
+}

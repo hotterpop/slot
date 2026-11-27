@@ -32,8 +32,46 @@ pub struct Advert {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Spot {
     Shelf,
-    Playing { platform: Platform, crc: u32 },
+    /// `gen3` is `Some` when the game is Gen 3 Pokémon, holding whether it can
+    /// use the Wireless Adapter (FireRed, LeafGreen, Emerald) or only the cable.
+    Playing {
+        platform: Platform,
+        crc: u32,
+        gen3: Option<bool>,
+    },
     Elsewhere,
+}
+
+/// A host running a Gen 3 Pokémon game on gpSP marks its session id, so a
+/// joiner playing any Gen 3 Pokémon game takes it without comparing ROM or BIOS
+/// checksums. The mark is bit 15 plus a 6-bit check of bits 6..=14 in bits
+/// 0..=5, so an unmarked id from a slot without this rarely reads as marked,
+/// and the advert keeps its layout: same-game links with such a slot still work.
+const POKEMON_BIT: u16 = 0x8000;
+
+fn pokemon_check(session: u16) -> u16 {
+    let body = (session >> 6) & 0x1FF;
+    (body ^ (body >> 3) ^ 0x2A) & 0x3F
+}
+
+pub fn pokemon_session(session: u16) -> bool {
+    session & POKEMON_BIT != 0 && session & 0x3F == pokemon_check(session)
+}
+
+pub fn pokemon_host(a: &Advert) -> bool {
+    a.core == Core::Gpsp && a.platform == Platform::Gba && pokemon_session(a.session)
+}
+
+pub fn new_session_for(pokemon: bool) -> u16 {
+    let s = new_session();
+    if pokemon {
+        let body = POKEMON_BIT | (s & 0x7FC0);
+        body | pokemon_check(body)
+    } else if pokemon_session(s) {
+        s ^ 1
+    } else {
+        s
+    }
 }
 
 fn core_byte(core: Core) -> u8 {
@@ -154,12 +192,27 @@ pub fn nickname_of(data: &[u8]) -> Option<String> {
 }
 
 pub fn worth_a_look(a: &Advert, spot: &Spot, ignored: &HashSet<u16>, local_bios: u32) -> bool {
-    if ignored.contains(&a.session) || a.bios_crc != local_bios {
+    if ignored.contains(&a.session) {
+        return false;
+    }
+    if pokemon_host(a) {
+        match spot {
+            // The finder picks one of this card's Pokémon games that can follow.
+            Spot::Shelf => return true,
+            Spot::Playing {
+                platform: Platform::Gba | Platform::Gbav,
+                gen3: Some(wireless),
+                ..
+            } if a.kind == LinkKind::Cable || *wireless => return true,
+            _ => {}
+        }
+    }
+    if a.bios_crc != local_bios {
         return false;
     }
     match spot {
         Spot::Shelf => true,
-        Spot::Playing { platform, crc } => *crc == a.game_crc && *platform == a.platform,
+        Spot::Playing { platform, crc, .. } => *crc == a.game_crc && *platform == a.platform,
         Spot::Elsewhere => false,
     }
 }
@@ -286,7 +339,8 @@ mod tests {
             &a,
             &Spot::Playing {
                 platform: a.platform,
-                crc: a.game_crc
+                crc: a.game_crc,
+                gen3: None,
             },
             &none,
             a.bios_crc
@@ -295,7 +349,8 @@ mod tests {
             &a,
             &Spot::Playing {
                 platform: a.platform,
-                crc: 7
+                crc: 7,
+                gen3: None,
             },
             &none,
             a.bios_crc
@@ -307,6 +362,83 @@ mod tests {
             &Spot::Shelf,
             &HashSet::from([a.session]),
             a.bios_crc
+        ));
+    }
+
+    fn playing(crc: u32, gen3: Option<bool>) -> Spot {
+        Spot::Playing {
+            platform: Platform::Gba,
+            crc,
+            gen3,
+        }
+    }
+
+    #[test]
+    fn a_pokemon_session_carries_its_mark_and_others_never_do() {
+        for _ in 0..2000 {
+            let marked = new_session_for(true);
+            assert!(pokemon_session(marked), "{marked:04x} lost its mark");
+            assert_ne!(marked, 0);
+            let plain = new_session_for(false);
+            assert!(!pokemon_session(plain), "{plain:04x} reads as marked");
+            assert_ne!(plain, 0);
+        }
+    }
+
+    #[test]
+    fn few_unmarked_sessions_read_as_marked() {
+        let marked = (1..=u16::MAX).filter(|s| pokemon_session(*s)).count();
+        assert_eq!(marked, 512, "one id per body value");
+    }
+
+    #[test]
+    fn any_gen3_game_takes_a_pokemon_host_whatever_its_checksums() {
+        let none = HashSet::new();
+        let mut a = sample();
+        a.session = new_session_for(true);
+        a.kind = LinkKind::Cable;
+        assert!(worth_a_look(&a, &playing(7, Some(false)), &none, 0));
+        assert!(worth_a_look(&a, &playing(7, Some(true)), &none, 0x1234));
+        assert!(worth_a_look(&a, &Spot::Shelf, &none, 0));
+    }
+
+    #[test]
+    fn ruby_and_sapphire_pass_on_a_wireless_pokemon_host() {
+        let none = HashSet::new();
+        let mut a = sample();
+        a.session = new_session_for(true);
+        a.kind = LinkKind::Wireless;
+        assert!(!worth_a_look(
+            &a,
+            &playing(7, Some(false)),
+            &none,
+            a.bios_crc
+        ));
+        assert!(worth_a_look(&a, &playing(7, Some(true)), &none, 0));
+    }
+
+    #[test]
+    fn a_pokemon_host_still_needs_a_pokemon_game_and_gpsp() {
+        let none = HashSet::new();
+        let mut a = sample();
+        a.session = new_session_for(true);
+        a.kind = LinkKind::Cable;
+        assert!(!worth_a_look(&a, &playing(7, None), &none, a.bios_crc));
+        assert!(!worth_a_look(&a, &Spot::Elsewhere, &none, a.bios_crc));
+        assert!(!worth_a_look(
+            &a,
+            &playing(7, Some(true)),
+            &HashSet::from([a.session]),
+            0
+        ));
+        let mut mgba = a;
+        mgba.core = Core::Mgba;
+        assert!(!worth_a_look(&mgba, &playing(7, Some(true)), &none, 0));
+        assert!(worth_a_look(
+            &mgba,
+            &playing(mgba.game_crc, Some(true)),
+            &none,
+            mgba.bios_crc
         ));
     }
 }

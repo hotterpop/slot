@@ -51,6 +51,22 @@ pub fn serial_option(chosen: LinkKind, auto: LinkKind, code: &str, title: &str) 
     }
 }
 
+/// Ruby, Sapphire, Emerald, FireRed and LeafGreen, and ROM hacks that keep one
+/// of their game codes. They all speak the same Gen 3 link protocol, so under
+/// gpSP any of them can link with any other, not only with the same ROM.
+pub fn gen3_pokemon(code: &str) -> bool {
+    ["AXV", "AXP", "BPE", "BPR", "BPG"]
+        .iter()
+        .any(|p| code.starts_with(p))
+}
+
+/// Whether a Gen 3 Pokémon game can follow a host on `kind`: every one has the
+/// link cable, but Ruby and Sapphire predate the Wireless Adapter.
+pub fn gen3_takes(code: &str, kind: LinkKind) -> bool {
+    gen3_pokemon(code)
+        && (kind == LinkKind::Cable || ["BPE", "BPR", "BPG"].iter().any(|p| code.starts_with(p)))
+}
+
 pub fn link_dual(code: &str, title: &str) -> bool {
     pokemon(code, title) && WIRELESS.contains(&code)
 }
