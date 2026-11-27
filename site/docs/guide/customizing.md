@@ -152,3 +152,23 @@ Boot logos must be a 24-bit, uncompressed `.bmp` at your device's screen size:
 A smaller image is centred on black. A larger one, a 32-bit one or a compressed one won't show, and you'll get no logo at boot.
 
 Delete `Config/bootlogo.bmp` to go back to the slot logo.
+
+### Random boot logos
+
+Put any number of boot logos in `Config/bootlogos`. At each boot slot picks one at random and installs it, never the same one twice in a row. The bootloader shows the logo before slot runs, so each pick shows at the next power-on.
+
+Each file must follow the rules above. Anything that isn't a `.bmp` is ignored. The pick is copied to `Config/bootlogo.bmp`, so keep a copy of your current logo in the folder if you want it in the mix. Delete the folder to go back to a single logo.
+
+## Shutdown message
+
+Add `shutdown_message=` lines to `baseos.conf` at the root of the card, one per message:
+
+```
+shutdown_message=Powering Down
+shutdown_message=See you soon!
+shutdown_message=Sweet dreams
+```
+
+The power-off screen shows them in turn, one per shutdown, starting over after the last. Restarts, crashes and a flat battery don't use up a message. Short messages fit best, and anything over 127 bytes is cut off. Letters, numbers, punctuation and accented letters work; emoji don't.
+
+Delete the lines to go back to "Powering Down".

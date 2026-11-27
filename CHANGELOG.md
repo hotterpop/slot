@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.16.0.1](https://github.com/hotterpop/slot/releases/tag/v1.16.0.1)
+
+hotterpop's fork, on top of slot 1.16.0.
+
+- Pokémon games link across versions on gpSP. Ruby, Sapphire, Emerald, FireRed, LeafGreen and ROM hacks that keep one of their game codes link with any of the others, without comparing ROM or BIOS checksums. Ruby and Sapphire only link on the cable, so with either of them on one end, let that player host, or switch the host to cable with <kbd>SELECT</kbd> on the link screen. A kid's device gets the invite even if its card doesn't have the host's game, and opens one of its own Pokémon games. Both devices need this version.
+- Shutdown messages: add `shutdown_message=` lines to `baseos.conf` and the power-off screen shows them in turn, one per shutdown, instead of "Powering Down". Restarts don't use up a message.
+- Random boot logos: put boot logo `.bmp` files in `Config/bootlogos` and one is picked at random at each boot, never the same one twice in a row. Each pick shows at the next power-on.
+- Check for Updates installs this fork's releases. BaseOS updates still come from upstream.
+
 ## [1.16.0](https://github.com/slot-cfw/slot/releases/tag/v1.16.0)
 
 - Carts with no label art now get their title handwritten on the plastic in black or white marker.

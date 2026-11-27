@@ -28,7 +28,8 @@ When you host a game that's on the kid's card, an invite pops up on their screen
 
 A few gotchas to be aware of:
 
-- Their device needs the same BIOS setup as yours.
+- Their device needs the same BIOS setup as yours, unless you're hosting a Gen 3 Pokémon game on gpSP.
+- Hosting a Gen 3 Pokémon game on gpSP, the invite shows even if their card doesn't have your game: their device opens one of its own Pokémon games that can follow your link, the one played most recently first.
 - If you're running a different emulator, theirs switches to match for this link session.
 - slot makes them a save state before the link starts. When the link ends, they're back in their own game.
 - A device in Kid Mode can only join a link session.
@@ -54,6 +55,19 @@ Trading Pokémon? Put the game on gpSP first with <kbd>START</kbd> on the shelf,
 Pokémon FireRed, LeafGreen and Emerald can switch between cable and wireless with <kbd>SELECT</kbd> on the link screen.
 
 If slot says "Please switch to gpSP", the game needs the wireless adapter. Change the emulator with <kbd>START</kbd> on the shelf. See [Playing Games](playing.md).
+
+### Pokémon across games
+
+On gpSP, any Gen 3 Pokémon game links with any other: Ruby, Sapphire, Emerald, FireRed, LeafGreen, and ROM hacks that keep one of their game codes. The two devices don't need the same ROM or BIOS for this. Each player opens their own game and links as usual.
+
+Ruby and Sapphire have no wireless adapter, so with either of them on one end the link has to be cable:
+
+- let the Ruby or Sapphire player host, since they always host on cable, or
+- the FireRed, LeafGreen or Emerald host presses <kbd>SELECT</kbd> on the link screen to switch to cable before hosting.
+
+The joining device always follows the host. A Ruby or Sapphire device ignores a wireless host and ends with "No one joined".
+
+The games' own rules still apply. For example, FireRed and LeafGreen only trade with Ruby, Sapphire and Emerald after their Sevii Islands story. ROM hacks may change Pokémon data, so back up both saves before trading with one.
 
 ## While you're linked
 

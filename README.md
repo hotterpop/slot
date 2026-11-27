@@ -6,6 +6,23 @@
 
 ---
 
+# This fork
+
+This is [hotterpop](https://github.com/hotterpop)'s fork of [slot](https://github.com/slot-cfw/slot). It is slot 1.16.0 with these changes:
+
+- **Pokémon across games.** On gpSP, any Gen 3 Pokémon game links with any other: Ruby, Sapphire, Emerald, FireRed, LeafGreen, and ROM hacks that keep one of their game codes. ROM and BIOS checksums aren't compared for these links. Ruby and Sapphire have no Wireless Adapter, so they link on the cable. Kid Mode invites work across games too.
+- **Shutdown messages.** Add `shutdown_message=` lines to `baseos.conf` and the power-off screen shows them in turn, one per shutdown, instead of "Powering Down".
+- **Random boot logos.** Put boot logo `.bmp` files in `Config/bootlogos` and one is picked at random at each boot.
+- **Updates follow this fork.** Check for Updates installs this fork's releases, so an update never swaps it back to upstream slot. BaseOS updates still come from upstream.
+
+Fork versions add a fourth number to the slot version they build on: 1.16.0.1 is this fork on top of 1.16.0.
+
+**Install:** download `slot-v1.16.0.1-h700.zip` from [Releases](https://github.com/hotterpop/slot/releases/latest) and copy its contents onto your card, the same way as upstream slot. For linking across games, both devices need this fork.
+
+Everything below is upstream slot's README.
+
+---
+
 # What is slot?
 
 A bespoke, Game Boy-centric frontend for the Anbernic RG SP.
