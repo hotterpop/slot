@@ -1,0 +1,9 @@
+{
+  "stable": {
+    "version": "1.16.0.1",
+    "tag": "v1.16.0.1",
+    "zip": "slot-v1.16.0.1-h700.zip",
+    "size": 14272116,
+    "sha256": "f38c52ce43619ab74ab2668ade3783e3cac7fbf98e86ddd1db6ec47b2ac52f36"
+  }
+}
